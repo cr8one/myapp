@@ -4,14 +4,19 @@ import { auth } from "@/auth"
 import { logDevCreate } from "@/lib/dev-history"
 
 export async function GET() {
-  const companies = await prisma.devCompany.findMany({
-    orderBy: { createdAt: "desc" },
+  // 日本語の五十音順は、ICU照合順序の生SQLでIDを並べ、その順に並べ替える（フリガナが空の会社は末尾）
+  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
+    `SELECT id FROM dev_companies ORDER BY NULLIF("nameKana", '') COLLATE "und-x-icu" ASC NULLS LAST, name COLLATE "und-x-icu" ASC`
+  )
+  const found = await prisma.devCompany.findMany({
     include: {
       contacts: true,  // 全担当者取得（検索・主担当表示のため）
       types: { include: { typeMaster: true } },
       targetYears: { include: { targetYear: true } },
     },
   })
+  const byId = new Map(found.map((c) => [c.id, c]))
+  const companies = rows.map((r) => byId.get(r.id)).filter((c): c is NonNullable<typeof c> => c !== undefined)
   return NextResponse.json(companies)
 }
 
