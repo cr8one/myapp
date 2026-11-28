@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import JSZip from "jszip"
 import { KANA_INDEX_GROUPS, toHiragana } from "@/components/ui/searchable-select-modal"
 type Contact = { id: string; name: string; isPrimary: boolean }
 type TypeMaster = { id: string; name: string }
@@ -24,28 +23,6 @@ const STATUS_COLORS: Record<string, string> = {
   "相談済":    "bg-yellow-100 text-yellow-700",
   "見積り済":  "bg-orange-100 text-orange-700",
   "受注済":    "bg-green-100 text-green-700",
-}
-function toCsv(headers: string[], rows: string[][]): string {
-  const escape = (v: string) => `"${(v ?? "").replace(/"/g, '""')}"`
-  return [headers.join(","), ...rows.map((r) => r.map(escape).join(","))].join("\n")
-}
-function parseCsv(text: string): Record<string, string>[] {
-  const lines = text.replace(/\r/g, "").split("\n").filter(Boolean)
-  const headers = lines[0].replace(/^\uFEFF/, "").split(",").map((h) => h.trim())
-  return lines.slice(1).map((line) => {
-    const values: string[] = []
-    let current = ""
-    let inQuotes = false
-    for (const char of line) {
-      if (char === '"') { inQuotes = !inQuotes }
-      else if (char === "," && !inQuotes) { values.push(current.trim()); current = "" }
-      else { current += char }
-    }
-    values.push(current.trim())
-    const row: Record<string, string> = {}
-    headers.forEach((h, i) => { row[h] = values[i] ?? "" })
-    return row
-  })
 }
 export default function DevCompaniesPage() {
   const router = useRouter()
@@ -69,80 +46,48 @@ export default function DevCompaniesPage() {
     await fetch(`/api/dev/companies/${id}`, { method: "DELETE" })
     fetchCompanies()
   }
-  const handleExport = async () => {
-    const zip = new JSZip()
-    const companyRows = companies.map((c) => [
-      c.id, c.name, c.nameKana ?? "", c.industry ?? "", c.status,
-      c.postalCode ?? "", c.address ?? "", c.phone ?? "", c.url ?? "", c.notes ?? "",
-    ])
-    zip.file("companies.csv", "\uFEFF" + toCsv(
-      ["id", "name", "nameKana", "industry", "status", "postalCode", "address", "phone", "url", "notes"],
-      companyRows
-    ))
-    const contactRows: string[][] = []
-    for (const c of companies) {
-      for (const ct of c.contacts) {
-        contactRows.push([c.id, c.name, ct.id, ct.name, String(ct.isPrimary)])
-      }
-    }
-    zip.file("company_contacts.csv", "\uFEFF" + toCsv(
-      ["companyId", "companyName", "id", "name", "isPrimary"],
-      contactRows
-    ))
-    const typeRows: string[][] = []
-    for (const c of companies) {
-      for (const t of c.types) {
-        typeRows.push([c.id, c.name, t.typeMaster.id, t.typeMaster.name])
-      }
-    }
-    zip.file("company_types.csv", "\uFEFF" + toCsv(
-      ["companyId", "companyName", "typeMasterId", "typeMasterName"],
-      typeRows
-    ))
-    const blob = await zip.generateAsync({ type: "blob" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = "companies.zip"
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const handleExport = () => { window.location.href = "/api/dev/companies/export" }
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     setImportMessage("")
+    const limit = 50
+    let offset = 0
+    let total = 0
+    let created = 0
+    let updated = 0
+    const errors: string[] = []
     try {
-      const zip = await JSZip.loadAsync(file)
-      const companyFile = zip.file("companies.csv")
-      if (!companyFile) { setImportMessage("エラー: companies.csvが見つかりません"); return }
-      const companies = parseCsv(await companyFile.async("text"))
-      const contactFile = zip.file("company_contacts.csv")
-      const contacts = contactFile ? parseCsv(await contactFile.async("text")) : []
-      const typeFile = zip.file("company_types.csv")
-      const types = typeFile ? parseCsv(await typeFile.async("text")) : []
-      const chunkSize = 10
-      for (let i = 0; i < companies.length; i += chunkSize) {
-        const chunk = companies.slice(i, i + chunkSize)
-        const chunkIds = chunk.map((c: Record<string, string>) => c.id).filter(Boolean)
-        const chunkContacts = contacts.filter((c: Record<string, string>) => chunkIds.includes(c.companyId))
-        const chunkTypes = types.filter((t: Record<string, string>) => chunkIds.includes(t.companyId))
-        const res = await fetch("/api/dev/companies/import", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ companies: chunk, contacts: chunkContacts, types: chunkTypes }),
-        })
+      while (true) {
+        const formData = new FormData()
+        formData.append("file", file)
+        formData.append("offset", String(offset))
+        formData.append("limit", String(limit))
+        const res = await fetch("/api/dev/companies/import", { method: "POST", body: formData })
+        const data = await res.json()
         if (!res.ok) {
-          const data = await res.json()
-          setImportMessage(`エラー: ${data.error}`)
+          setImportMessage(`エラー: ${data.error ?? "インポートに失敗しました"}`)
           e.target.value = ""
           return
         }
-        setImportMessage(`インポート中... ${i + chunk.length}/${companies.length}件`)
+        total = data.total
+        created += data.created
+        updated += data.updated
+        errors.push(...(data.errors ?? []))
+        offset = data.nextOffset
+        setImportMessage(`インポート中... ${Math.min(offset, total)}/${total}件`)
+        if (data.done) break
       }
-      setImportMessage(`インポート完了: ${companies.length}件`)
+      const shown = errors.slice(0, 5).join(" / ")
+      const rest = errors.length > 5 ? ` ほか${errors.length - 5}件` : ""
+      setImportMessage(
+        errors.length > 0
+          ? `エラー: 新規${created}件・更新${updated}件を取り込みました。取り込めなかった行が${errors.length}件あります：${shown}${rest}`
+          : `インポート完了: 新規${created}件・更新${updated}件`
+      )
       fetchCompanies()
     } catch {
-      setImportMessage("エラー: ZIPファイルの読み込みに失敗しました")
+      setImportMessage("エラー: Excelファイルの読み込みに失敗しました")
     }
     e.target.value = ""
   }
@@ -174,9 +119,9 @@ export default function DevCompaniesPage() {
       <div className="flex flex-wrap gap-2 justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">会社管理</h1>
         <div className="flex gap-2">
-          <Button variant="outline" className="hidden md:inline-flex" onClick={handleExport}>CSVエクスポート</Button>
-          <Button variant="outline" className="hidden md:inline-flex" onClick={() => fileInputRef.current?.click()}>CSVインポート</Button>
-          <input ref={fileInputRef} type="file" accept=".zip" className="hidden" onChange={handleImport} />
+          <Button variant="outline" className="hidden md:inline-flex" onClick={handleExport}>Excelエクスポート</Button>
+          <Button variant="outline" className="hidden md:inline-flex" onClick={() => fileInputRef.current?.click()}>Excelインポート</Button>
+          <input ref={fileInputRef} type="file" accept=".xlsx" className="hidden" onChange={handleImport} />
           <Button onClick={() => router.push("/dashboard/dev/companies/new")}>新規登録</Button>
         </div>
       </div>
