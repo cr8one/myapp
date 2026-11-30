@@ -112,6 +112,7 @@ export const baseMenuItems = [
   ]},
   { label: "BPMS", href: "/dashboard/bpms", icon: "bpms", children: [
     { label: "会社管理", href: "/dashboard/dev/companies" },
+    { label: "担当者管理", href: "/dashboard/dev/contacts" },
     { label: "案件管理", href: "/dashboard/dev/projects" },
     { label: "展示会管理", href: "/dashboard/dev/exhibitions" },
     { label: "種別管理", href: "/dashboard/dev/company-type-masters" },
