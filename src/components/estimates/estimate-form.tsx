@@ -14,6 +14,7 @@ import type { PlateMakingInput } from "@/lib/estimate/plate"
 import type { ProcLineInput } from "@/lib/estimate/proc"
 import { DIGIPAK_LABEL, reviveStd } from "@/lib/estimate/std-json"
 import type { EstimateStdJson } from "@/lib/estimate/std-json"
+import EstimatePaper from "./estimate-paper"
 
 type Standard = { id: string; name: string; is_archived: boolean }
 type Category = { id: string; name: string; default_standard_id: string | null; customer_name: string | null }
@@ -181,6 +182,7 @@ function EstimateForm({ loaded, reload }: { loaded: Loaded; reload: () => void }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+  const [showPaper, setShowPaper] = useState(false)
 
   useEffect(() => {
     if (!dirty) return
@@ -338,7 +340,7 @@ function EstimateForm({ loaded, reload }: { loaded: Loaded; reload: () => void }
   const rateHint = std ? `新譜 ${fmt((std.salesRateNew ?? 0) * 100, 2)}%／旧譜 ${fmt((std.salesRateOld ?? 0) * 100, 2)}%` : ""
 
   return (
-    <div className="p-4 max-w-[1500px] mx-auto">
+    <div className={`p-4 mx-auto ${showPaper ? "" : "max-w-[1500px]"}`}>
       {/* 上のバー */}
       <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
         <div className="flex items-center gap-3">
@@ -347,6 +349,7 @@ function EstimateForm({ loaded, reload }: { loaded: Loaded; reload: () => void }
           <span className="text-xs text-gray-500">{loaded.category.name}</span>
           <span className={`text-xs px-2 py-0.5 rounded ${locked ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{locked ? "確定" : "仮"}</span>
           {dirty && <span className="text-xs text-blue-600">未保存の変更があります</span>}
+          <button type="button" onClick={() => setShowPaper(s => !s)} className={`px-3 py-1 text-xs border rounded-lg ${showPaper ? "bg-slate-700 text-white border-slate-700" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>紙面イメージ</button>
         </div>
         <div className="flex items-center gap-2">
           {!locked && (
@@ -631,6 +634,12 @@ function EstimateForm({ loaded, reload }: { loaded: Loaded; reload: () => void }
             })}
           </section>
         </fieldset>
+
+        {showPaper && (
+          <div className="w-[44%] shrink-0 sticky top-4 max-h-[calc(100vh-2rem)] overflow-auto">
+            <EstimatePaper estimateNo={loaded.estimateNo} confirmed={locked} header={header} body={body} result={result} />
+          </div>
+        )}
 
         {/* 合計（どの項目も、直接入力できる。空欄なら自動計算） */}
         <aside className="w-72 shrink-0 sticky top-4 p-4 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2 text-sm">
