@@ -138,7 +138,7 @@ export default function EstimatePaper({ estimateNo, confirmed, header: h, body: 
                 <span style={{ fontSize: "4.2mm" }}>{h.product_code}</span>
                 <span style={{ fontSize: "3.6mm" }}>{h.title}</span>
               </div>
-              <div style={{ minHeight: "9mm", padding: "1mm 2mm", fontSize: "3.2mm" }}>
+              <div style={{ minHeight: "9mm", padding: "1mm 2mm", fontSize: "3.2mm", whiteSpace: "pre-wrap" }}>
                 <span style={{ fontSize: "2.8mm", color: "#555", marginRight: "2mm" }}>内容</span>
                 {h.content}
               </div>

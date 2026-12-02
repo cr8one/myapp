@@ -9,6 +9,7 @@ import type { PaperLineInput } from "@/lib/estimate/paper"
 import type { PlateMakingInput } from "@/lib/estimate/plate"
 import type { ProcLineInput } from "@/lib/estimate/proc"
 import type { EstimateStdJson } from "@/lib/estimate/std-json"
+import { AutoTextarea, GsmPicker } from "./estimate-fields"
 
 // 見積書の編集画面の本体。左：紙面と同じ並びの入力表／右：補助情報（基準・行の詳細・DVデジ・メモ）
 
@@ -50,7 +51,7 @@ const BASIS = opt(["", "個", "通1", "通2", "通3", "通4"])
 const DV_FACES = opt(["", "2面", "3面", "4面", "5面", "6面"])
 const TRAY_LABELS = [1, 2, 3, 4].map(n => `デジパックトレイ代 (${n}枚貼り)`)
 
-const COLS = "minmax(9rem,3fr) 5rem 6rem 5rem 7rem 6rem 7rem 2rem"
+const COLS = "minmax(9rem,3fr) 5rem 7rem 5rem 7rem 6rem 7rem 2rem"
 const LINE = "border-indigo-900/50"
 const inCls = "w-full h-8 px-1.5 text-sm focus:bg-sky-100 focus:outline-none disabled:text-gray-800"
 const numCls = `${inCls} tabular-nums placeholder:text-gray-400`
@@ -258,7 +259,7 @@ export default function EstimateWorkspace(p: Props) {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return
     const t = e.target as HTMLElement
     if (t.tagName !== "INPUT" || t.getAttribute("list")) return
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("input:not([disabled]):not([type=checkbox]):not([type=date]), select:not([disabled])"))
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("input:not([disabled]):not([type=checkbox]):not([type=date]), select:not([disabled]), textarea:not([disabled])"))
     const k = items.indexOf(t)
     if (k < 0) return
     const next = items[k + (e.shiftKey ? -1 : 1)]
@@ -309,7 +310,7 @@ export default function EstimateWorkspace(p: Props) {
             <div className={`flex-1 min-w-0 border-r ${LINE} divide-y divide-slate-200`}>
               <HRow label="品番"><Txt value={h.product_code} onChange={v => p.setH("product_code", v)} /></HRow>
               <HRow label="品名"><Txt value={h.title} onChange={v => p.setH("title", v)} /></HRow>
-              <HRow label="内容"><Txt value={h.content} onChange={v => p.setH("content", v)} /></HRow>
+              <HRow label="内容"><AutoTextarea value={h.content} maxLength={500} onChange={v => p.setH("content", v)} /></HRow>
             </div>
             <div className="w-72 shrink-0 divide-y divide-slate-200">
               <HRow label="数量">
@@ -346,7 +347,12 @@ export default function EstimateWorkspace(p: Props) {
                     <Row key={i} on={() => p.setSel(i)} selected={p.sel === i}>
                       <C><Txt value={g.paper.name} list="paper-names" onChange={v => p.updPaper(i, { name: v })} /></C>
                       <C><Sel value={g.han} options={HAN} onChange={v => p.updGroup(i, { han: v })} /></C>
-                      <C><Num value={g.paper.gsm} suffix="kg" locked={locked} onChange={v => p.updPaper(i, { gsm: v })} /></C>
+                      <C>
+                        <div className="flex items-center">
+                          <div className="flex-1 min-w-0"><Num value={g.paper.gsm} suffix="kg" locked={locked} onChange={v => p.updPaper(i, { gsm: v })} /></div>
+                          <GsmPicker value={g.paper.gsm} locked={locked} onPick={v => p.updPaper(i, { gsm: v })} />
+                        </div>
+                      </C>
                       <C><Num value={g.paper.packUnit} suffix="枚" locked={locked} onChange={v => p.updPaper(i, { packUnit: v })} /></C>
                       <C><Man value={g.paper.manualQty} auto={used ? pr?.qty : null} locked={locked} onChange={v => p.updPaper(i, { manualQty: v })} /></C>
                       <C><Man value={g.paper.manualPrice} auto={used ? pr?.price : null} d={2} locked={locked} onChange={v => p.updPaper(i, { manualPrice: v })} /></C>
