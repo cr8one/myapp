@@ -15,6 +15,7 @@ import type { ProcLineInput } from "@/lib/estimate/proc"
 import { DIGIPAK_LABEL, reviveStd } from "@/lib/estimate/std-json"
 import type { EstimateStdJson } from "@/lib/estimate/std-json"
 import EstimatePaper from "./estimate-paper"
+import EstimateWorkspace from "./estimate-workspace"
 
 type Standard = { id: string; name: string; is_archived: boolean }
 type Category = { id: string; name: string; default_standard_id: string | null; customer_name: string | null }
@@ -183,6 +184,8 @@ function EstimateForm({ loaded, reload }: { loaded: Loaded; reload: () => void }
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [showPaper, setShowPaper] = useState(false)
+  const [sel, setSel] = useState(0)
+  const gi = Math.min(sel, Math.max(body.groups.length - 1, 0))
 
   useEffect(() => {
     if (!dirty) return
@@ -406,272 +409,32 @@ function EstimateForm({ loaded, reload }: { loaded: Loaded; reload: () => void }
         </div>
       )}
 
-      <div className="flex gap-4 items-start">
-        <fieldset disabled={locked} className="flex-1 min-w-0 space-y-4">
-          <datalist id="paper-names">{(cat?.paperNames ?? []).map(n => <option key={n} value={n} />)}</datalist>
-          <datalist id="proc-labels">{(cat?.procLabels ?? []).map(p => <option key={p.label} value={p.label} />)}</datalist>
-          <datalist id="plate-labels">{(cat?.plateLabels ?? []).map(n => <option key={n} value={n} />)}</datalist>
-          <datalist id="other-labels">{TRAY_LABELS.map(n => <option key={n} value={n} />)}</datalist>
-
-          <p className="text-[11px] text-gray-500">
-            自動計算は、補助です。
-            <span className="mx-1 px-1 border border-amber-400 bg-amber-50 text-amber-900 rounded">黄色の欄</span>
-            に入力した値（数量・単価・金額・営業費率など）が、いつも優先されます。空欄の欄には、自動計算の値が、薄い文字で出ています。
-          </p>
-
-          {/* ヘッダー */}
-          <section className="p-3 bg-white border border-gray-200 rounded-xl shadow-sm">
-            <div className="grid grid-cols-6 gap-3">
-              <Field label="基準" className="col-span-2">
-                <select value={standardId} onChange={e => changeStandard(e.target.value)} className={inputCls}>
-                  {loaded.standards.filter(s => !s.is_archived || s.id === standardId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </Field>
-              <Field label="作成日"><input type="date" value={header.issue_date} onChange={e => setH("issue_date", e.target.value)} className={inputCls} /></Field>
-              <Field label="納期"><input type="date" value={header.due_date} onChange={e => setH("due_date", e.target.value)} className={inputCls} /></Field>
-              <Field label="新旧区分">
-                <select value={header.new_old_kind} onChange={e => setH("new_old_kind", e.target.value as EstimateHeader["new_old_kind"])} className={inputCls}>
-                  <option value="新">新譜</option>
-                  <option value="旧">旧譜</option>
-                  <option value="">なし（営業費なし）</option>
-                </select>
-              </Field>
-              <Field label="営業費率（%・手入力）">
-                <NumField
-                  value={header.sales_rate_override === null ? null : Number((header.sales_rate_override * 100).toFixed(4))}
-                  onChange={v => setH("sales_rate_override", v === null ? null : v / 100)}
-                  placeholder={ref?.salesRate != null ? fmt(ref.salesRate * 100, 2) : "なし"}
-                  hl
-                />
-              </Field>
-              <Field label="宛名" className="col-span-2"><input value={header.customer_name} onChange={e => setH("customer_name", e.target.value)} className={inputCls} /></Field>
-              <Field label="客先担当者"><input value={header.contact_name} onChange={e => setH("contact_name", e.target.value)} className={inputCls} /></Field>
-              <Field label="品番"><input value={header.product_code} onChange={e => setH("product_code", e.target.value)} className={inputCls} /></Field>
-              <Field label="本番数"><NumField value={header.main_qty} onChange={v => setH("main_qty", v)} /></Field>
-              <Field label="見本数"><NumField value={header.sample_qty} onChange={v => setH("sample_qty", v)} /></Field>
-              <Field label="品名" className="col-span-3"><input value={header.title} onChange={e => setH("title", e.target.value)} className={inputCls} /></Field>
-              <Field label="内容" className="col-span-3"><input value={header.content} onChange={e => setH("content", e.target.value)} className={inputCls} /></Field>
-              <Field label="納入先" className="col-span-2"><input value={header.delivery_to} onChange={e => setH("delivery_to", e.target.value)} className={inputCls} /></Field>
-              <Field label="梱包形態" className="col-span-2"><input value={header.packing} onChange={e => setH("packing", e.target.value)} className={inputCls} /></Field>
-              <Field label="備考" className="col-span-2"><input value={header.remarks} onChange={e => setH("remarks", e.target.value)} className={inputCls} /></Field>
-              <Field label="メモ（社内用）" className="col-span-6"><input value={header.memo} onChange={e => setH("memo", e.target.value)} className={inputCls} /></Field>
-            </div>
-            <p className="mt-2 text-[11px] text-gray-400">オーダー数（本番数＋見本数）：{fmt(order)}　{rateHint ? `営業費率の基準：${rateHint}` : ""}</p>
-          </section>
-
-          {/* 用紙・刷版・印刷 */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-gray-800">用紙・刷版・印刷</h2>
-              {body.groups.length < MAX_GROUPS && (
-                <button type="button" onClick={() => setB({ groups: [...body.groups, emptyGroup()] })} className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900"><Plus className="w-3.5 h-3.5" />行を追加</button>
-              )}
-            </div>
-            {body.groups.map((g, i) => {
-              const pr = result?.papers[i]
-              const pt = result?.prints[i]
-              const rp = ref?.papers[i]
-              const rl = ref?.plates[i]
-              const rt = ref?.prints[i]
-              return (
-                <div key={i} className="p-3 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-600 w-5">{i + 1}</span>
-                    <input placeholder="部位（フロントカバー、本文24Pなど）" value={g.partName ?? ""} onChange={e => updGroup(i, { partName: e.target.value })} className={`${inputCls} max-w-xs`} />
-                    {body.groups.length > 1 && !locked && (
-                      <button type="button" onClick={() => setB({ groups: body.groups.filter((_, k) => k !== i) })} className="ml-auto p-1 text-gray-400 hover:text-red-500" title="この行を削除"><Trash2 className="w-4 h-4" /></button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-12 gap-2">
-                    <Field label="用紙名" className="col-span-3"><input list="paper-names" value={g.paper.name} onChange={e => updPaper(i, { name: e.target.value })} className={inputCls} /></Field>
-                    <Field label="判" className="col-span-1">
-                      <select value={g.han} onChange={e => updGroup(i, { han: e.target.value })} className={inputCls}>{HAN.map(h => <option key={h} value={h}>{h || "—"}</option>)}</select>
-                    </Field>
-                    <Field label="用紙サイズ" className="col-span-1">
-                      <select value={g.paper.sizeKind} onChange={e => updPaper(i, { sizeKind: e.target.value })} className={inputCls}>{SIZE_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                    </Field>
-                    <Field label="斤量" className="col-span-1"><NumField value={g.paper.gsm} onChange={v => updPaper(i, { gsm: v })} /></Field>
-                    <Field label="包単位" className="col-span-1"><NumField value={g.paper.packUnit} onChange={v => updPaper(i, { packUnit: v })} /></Field>
-                    <Field label="面" className="col-span-1"><NumField value={g.paper.faces} onChange={v => updPaper(i, { faces: v })} /></Field>
-                    <Field label="各面" className="col-span-1"><NumField value={g.paper.eachFaces} onChange={v => updPaper(i, { eachFaces: v })} /></Field>
-                    <Field label="台数" className="col-span-1"><NumField value={g.paper.units} onChange={v => updPaper(i, { units: v })} /></Field>
-                    <Field label="印刷種別" className="col-span-2">
-                      <select value={g.printKind} onChange={e => updGroup(i, { printKind: e.target.value })} className={inputCls}>{PRINT_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                    </Field>
-                    <Field label="色数（表）" className="col-span-1"><NumField value={g.colorsFront ?? null} onChange={v => updColors(i, { colorsFront: v })} /></Field>
-                    <Field label="色数（裏）" className="col-span-1"><NumField value={g.colorsBack ?? null} onChange={v => updColors(i, { colorsBack: v })} /></Field>
-                    <Field label="特色増し" className="col-span-1"><NumField value={g.extraColors} onChange={v => updGroup(i, { extraColors: v ?? 0 })} /></Field>
-                    <div className="col-span-4 flex items-end gap-3 pb-1 text-xs text-gray-600">
-                      <span className="text-[11px] text-gray-500">損紙の予備</span>
-                      {([["B", "製本"], ["C", "断裁"], ["D", "抜き"], ["E", "表面加工"], ["digi", "デジ"]] as const).map(([k, l]) => (
-                        <label key={k} className="flex items-center gap-1">
-                          <input type="checkbox" checked={g.paper.spare[k]} onChange={e => updPaper(i, { spare: { ...g.paper.spare, [k]: e.target.checked } })} />
-                          {l}
-                        </label>
-                      ))}
-                    </div>
-                    <Field label="手入力：用紙数量" className="col-span-2"><NumField value={g.paper.manualQty} onChange={v => updPaper(i, { manualQty: v })} placeholder={fmt(rp?.qty, 0)} hl /></Field>
-                    <Field label="手入力：用紙単価" className="col-span-2"><NumField value={g.paper.manualPrice} onChange={v => updPaper(i, { manualPrice: v })} placeholder={fmt(rp?.price, 2)} hl /></Field>
-                    <Field label="手入力：刷版単価" className="col-span-2"><NumField value={g.manualPlatePrice} onChange={v => updGroup(i, { manualPlatePrice: v })} placeholder={fmt(rl?.price, 2)} hl /></Field>
-                    <Field label="手入力：印刷代" className="col-span-2"><NumField value={g.manualPrintPrice} onChange={v => updGroup(i, { manualPrintPrice: v })} placeholder={fmt(rt?.unitPrice, 2)} hl /></Field>
-                    <Field label="手入力：通し数" className="col-span-2"><NumField value={g.manualPrintPasses} onChange={v => updGroup(i, { manualPrintPasses: v })} placeholder={fmt(rt?.passesUsed, 0)} hl /></Field>
-                  </div>
-                  <div className="grid grid-cols-8 gap-2">
-                    <ResultCell label="通し数" value={fmt(pr?.passes, 0)} />
-                    <ResultCell label="用紙数量" value={fmt(pr?.qty, 0)} />
-                    <ResultCell label="用紙単価" value={fmt(pr?.price, 2)} />
-                    <AmountCell label="用紙金額" manual={g.paper.manualAmount} ref0={rp?.amount} onChange={v => updPaper(i, { manualAmount: v })} />
-                    <AmountCell label="刷版金額" manual={g.manualPlateAmount} ref0={rl?.amount} onChange={v => updGroup(i, { manualPlateAmount: v })} />
-                    <ResultCell label="印刷代" value={fmt(pt?.unitPrice, 2)} />
-                    <ResultCell label="印刷の通し数" value={fmt(pt?.passesUsed, 0)} />
-                    <AmountCell label="印刷金額" manual={g.manualPrintAmount} ref0={rt?.amount} onChange={v => updGroup(i, { manualPrintAmount: v })} />
-                  </div>
-                </div>
-              )
-            })}
-          </section>
-
-          {/* 製版 */}
-          <section className="p-3 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-gray-800">製版</h2>
-              {body.plateMaking.length < MAX_PLATE_MAKING && (
-                <button type="button" onClick={() => setB({ plateMaking: [...body.plateMaking, { label: "", color: "", proof: "", qty: 1, units: 1, manualPrice: null, line: body.plateMaking.length + 1 }] })} className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900"><Plus className="w-3.5 h-3.5" />行を追加</button>
-              )}
-            </div>
-            {body.plateMaking.length === 0 && <p className="text-xs text-gray-400">製版の行がありません。</p>}
-            {body.plateMaking.map((l, i) => {
-              const r = result?.plateMaking[i]
-              const rr = ref?.plateMaking[i]
-              return (
-                <div key={i} className="grid grid-cols-12 gap-2 items-end">
-                  <Field label="内容" className="col-span-3"><input list="plate-labels" value={l.label} onChange={e => updPlateMaking(i, { label: e.target.value })} className={inputCls} /></Field>
-                  <Field label="カラー" className="col-span-1"><select value={l.color} onChange={e => updPlateMaking(i, { color: e.target.value })} className={inputCls}>{COLORS.map(c => <option key={c} value={c}>{c || "—"}</option>)}</select></Field>
-                  <Field label="校正" className="col-span-1"><select value={l.proof} onChange={e => updPlateMaking(i, { proof: e.target.value })} className={inputCls}>{PROOFS.map(c => <option key={c} value={c}>{c || "—"}</option>)}</select></Field>
-                  <Field label="数量" className="col-span-1"><NumField value={l.qty} onChange={v => updPlateMaking(i, { qty: v })} /></Field>
-                  <Field label="台数" className="col-span-1"><NumField value={l.units} onChange={v => updPlateMaking(i, { units: v })} /></Field>
-                  <Field label="手入力：単価" className="col-span-2"><NumField value={l.manualPrice} onChange={v => updPlateMaking(i, { manualPrice: v })} placeholder={fmt(rr?.price, 2)} hl /></Field>
-                  <ResultCell label="単価" value={fmt(r?.price, 2)} />
-                  <AmountCell label="金額" manual={l.manualAmount} ref0={rr?.amount} onChange={v => updPlateMaking(i, { manualAmount: v })} />
-                  {!locked && <button type="button" onClick={() => setB({ plateMaking: body.plateMaking.filter((_, k) => k !== i) })} className="p-1 pb-2 text-gray-400 hover:text-red-500" title="削除"><Trash2 className="w-4 h-4" /></button>}
-                </div>
-              )
-            })}
-          </section>
-
-          {/* 加工 */}
-          <section className="p-3 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-gray-800">加工</h2>
-              {body.proc.length < MAX_PROC && (
-                <button type="button" onClick={() => setB({ proc: [...body.proc, { label: "", basis: "個", manualQty: null, manualPrice: null }] })} className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900"><Plus className="w-3.5 h-3.5" />行を追加</button>
-              )}
-            </div>
-            {body.proc.length === 0 && <p className="text-xs text-gray-400">加工の行がありません。</p>}
-            {body.proc.map((l, i) => {
-              const r = result?.proc[i]
-              const rr = ref?.proc[i]
-              return (
-                <div key={i} className="grid grid-cols-12 gap-2 items-end">
-                  <Field label="内容（選ぶか、自由に入力）" className="col-span-3"><input list="proc-labels" value={l.label} onChange={e => updProc(i, { label: e.target.value })} className={inputCls} /></Field>
-                  <Field label="数量の基準" className="col-span-1"><select value={l.basis} onChange={e => updProc(i, { basis: e.target.value })} className={inputCls}>{BASIS.map(c => <option key={c} value={c}>{c || "—"}</option>)}</select></Field>
-                  <Field label="手入力：数量" className="col-span-1"><NumField value={l.manualQty} onChange={v => updProc(i, { manualQty: v })} placeholder={fmt(rr?.qty, 0)} hl /></Field>
-                  <Field label="手入力：単価" className="col-span-2"><NumField value={l.manualPrice} onChange={v => updProc(i, { manualPrice: v })} placeholder={fmt(rr?.price, 2)} hl /></Field>
-                  <ResultCell label="数量" value={fmt(r?.qty, 0)} />
-                  <ResultCell label={`単価${r && r.source !== "なし" ? `（${r.source}）` : ""}`} value={fmt(r?.price, 2)} />
-                  <AmountCell label="金額" manual={l.manualAmount} ref0={rr?.amount} onChange={v => updProc(i, { manualAmount: v })} />
-                  {!locked && <button type="button" onClick={() => setB({ proc: body.proc.filter((_, k) => k !== i) })} className="p-1 pb-2 text-gray-400 hover:text-red-500" title="削除"><Trash2 className="w-4 h-4" /></button>}
-                </div>
-              )
-            })}
-            {hasDigipak && (
-              <div className="grid grid-cols-6 gap-2 pt-1 border-t border-gray-100">
-                <Field label="デジパックの面数">
-                  <select value={body.dvFaces} onChange={e => setB({ dvFaces: e.target.value })} className={inputCls}>
-                    <option value="">—</option>
-                    {["2面", "3面", "4面", "5面", "6面"].map(f => <option key={f} value={f}>{f}</option>)}
-                  </select>
-                </Field>
-                <Field label="ポケット">
-                  <select value={body.dvPocket} onChange={e => setB({ dvPocket: e.target.value })} className={inputCls}>
-                    <option value="無し">無し</option>
-                    <option value="有り">有り</option>
-                  </select>
-                </Field>
-              </div>
-            )}
-          </section>
-
-          {/* 入稿形態・加工他 */}
-          <section className="p-3 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2">
-            <h2 className="text-sm font-bold text-gray-800">入稿形態・加工他</h2>
-            <div className="grid grid-cols-12 gap-2 items-end">
-              <Field label="入稿形態" className="col-span-5"><input value={body.stuffLabel} onChange={e => setB({ stuffLabel: e.target.value })} className={inputCls} /></Field>
-              <Field label="数量" className="col-span-2"><NumField value={body.stuffQty} onChange={v => updStuff({ stuffQty: v })} /></Field>
-              <Field label="単価" className="col-span-2"><NumField value={body.stuffPrice} onChange={v => updStuff({ stuffPrice: v })} /></Field>
-              <AmountCell label="金額" manual={body.stuffManualAmount} ref0={ref?.stuffAmount} onChange={v => setB({ stuffManualAmount: v })} />
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-gray-500">加工他（トレイ代など。「デジパックトレイ代 (1枚貼り)」を選び、数量と単価を空欄にすると、自動で入ります）</span>
-              {body.others.length < MAX_OTHERS && (
-                <button type="button" onClick={() => setB({ others: [...body.others, { label: "", manualQty: null, manualPrice: null }] })} className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900"><Plus className="w-3.5 h-3.5" />行を追加</button>
-              )}
-            </div>
-            {body.others.map((l, i) => {
-              const r = result?.others[i]
-              const rr = ref?.others[i]
-              return (
-                <div key={i} className="grid grid-cols-12 gap-2 items-end">
-                  <Field label="内容" className="col-span-3"><input list="other-labels" value={l.label} onChange={e => updOther(i, { label: e.target.value })} className={inputCls} /></Field>
-                  <Field label="手入力：数量" className="col-span-1"><NumField value={l.manualQty} onChange={v => updOther(i, { manualQty: v })} placeholder={fmt(rr?.qty, 0)} hl /></Field>
-                  <Field label="手入力：単価" className="col-span-2"><NumField value={l.manualPrice} onChange={v => updOther(i, { manualPrice: v })} placeholder={fmt(rr?.price, 2)} hl /></Field>
-                  <ResultCell label="数量" value={fmt(r?.qty, 0)} />
-                  <ResultCell label="単価" value={fmt(r?.price, 2)} />
-                  <AmountCell label="金額" manual={l.manualAmount} ref0={rr?.amount} onChange={v => updOther(i, { manualAmount: v })} />
-                  {!locked && <button type="button" onClick={() => setB({ others: body.others.filter((_, k) => k !== i) })} className="p-1 pb-2 text-gray-400 hover:text-red-500" title="削除"><Trash2 className="w-4 h-4" /></button>}
-                </div>
-              )
-            })}
-          </section>
-        </fieldset>
-
-        {showPaper && (
-          <div className="w-[44%] shrink-0 sticky top-4 max-h-[calc(100vh-2rem)] overflow-auto">
-            <EstimatePaper estimateNo={loaded.estimateNo} confirmed={locked} header={header} body={body} result={result} />
-          </div>
-        )}
-
-        {/* 合計（どの項目も、直接入力できる。空欄なら自動計算） */}
-        <aside className="w-72 shrink-0 sticky top-4 p-4 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2 text-sm">
-          <h2 className="text-sm font-bold text-gray-800">合計</h2>
-          <fieldset disabled={locked} className="space-y-2">
-            {([
-              ["小計（製版・刷版・印刷・加工・入稿）", body.manualSubtotal, ref?.subtotal, (v: number | null) => setB({ manualSubtotal: v }), 0],
-              [`営業費${result?.salesRate != null ? `（${fmt(result.salesRate * 100, 2)}%）` : ""}`, body.manualSalesCost, ref?.salesCost, (v: number | null) => setB({ manualSalesCost: v }), 0],
-              ["合計", body.manualTotal, ref?.total, (v: number | null) => setB({ manualTotal: v }), 0],
-              ["単価", body.manualUnitPrice, ref?.unitPrice, (v: number | null) => setB({ manualUnitPrice: v }), 1],
-              ["金額（見積金額）", body.manualAmount, ref?.amount, (v: number | null) => setB({ manualAmount: v }), 0],
-            ] as [string, number | null, number | null | undefined, (v: number | null) => void, number][]).map(([l, manual, a, on, d]) => (
-              <div key={l} className="space-y-0.5">
-                <div className="text-[11px] text-gray-500">{l}{manual !== null ? "（手入力）" : ""}</div>
-                <NumField value={manual} onChange={on} placeholder={fmt(a, d)} hl />
-              </div>
-            ))}
-          </fieldset>
-          <div className="pt-2 border-t border-gray-200 space-y-1">
-            <div className="flex justify-between"><span className="text-gray-500 text-xs">用紙</span><span className="tabular-nums">{fmt(result?.paperTotal, 0)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500 text-xs">製版</span><span className="tabular-nums">{fmt(result?.plateMakingTotal, 0)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500 text-xs">加工他</span><span className="tabular-nums">{fmt(result?.otherTotal, 0)}</span></div>
-          </div>
-          <div className="pt-2 border-t border-gray-200 space-y-1">
-            <div className="flex justify-between"><span className="font-bold">合計</span><span className="tabular-nums font-bold">{fmt(result?.total, 0)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500 text-xs">オーダー数</span><span className="tabular-nums">{fmt(result?.order, 0)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500 text-xs">単価</span><span className="tabular-nums text-base font-bold">{fmt(result?.unitPrice, 1)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500 text-xs">金額</span><span className="tabular-nums text-base font-bold">{fmt(result?.amount, 0)}</span></div>
-          </div>
-          <p className="text-[11px] text-gray-400 pt-1">合計・単価・金額の欄に入力すると、その値が優先されます（上の行の金額を直しても、そこは変わりません）。空欄にすると、自動計算に戻ります。</p>
-        </aside>
-      </div>
+      <EstimateWorkspace
+        estimateNo={loaded.estimateNo}
+        header={header}
+        body={body}
+        locked={locked}
+        result={result}
+        cat={cat}
+        standards={loaded.standards}
+        standardId={standardId}
+        changeStandard={changeStandard}
+        order={order}
+        rateHint={rateHint}
+        hasDigipak={hasDigipak}
+        sel={gi}
+        setSel={setSel}
+        setH={setH}
+        setB={setB}
+        updGroup={updGroup}
+        updPaper={updPaper}
+        updColors={updColors}
+        updPlateMaking={updPlateMaking}
+        updProc={updProc}
+        updOther={updOther}
+        updStuff={updStuff}
+        paper={showPaper ? <EstimatePaper estimateNo={loaded.estimateNo} confirmed={locked} header={header} body={body} result={result} /> : null}
+      />
     </div>
   )
 }
