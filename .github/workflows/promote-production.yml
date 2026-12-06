@@ -1,0 +1,80 @@
+name: Promote to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "本番に出すイメージのタグ（空欄＝今ステージングで動いているもの）"
+        required: false
+        default: ""
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  ECR_REPO: 936533876784.dkr.ecr.ap-northeast-1.amazonaws.com/myapp
+  CLUSTER: myapp-cluster
+  PROD_SERVICE: prod-service-v2
+  PROD_FAMILY: myapp-task
+  STAGING_SERVICE: staging-service
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-1
+
+      - name: Decide image tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.image_tag }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TD=$(aws ecs describe-services --cluster $CLUSTER --services $STAGING_SERVICE --query "services[0].taskDefinition" --output text)
+            IMAGE=$(aws ecs describe-task-definition --task-definition $TD --query "taskDefinition.containerDefinitions[0].image" --output text)
+            TAG="${IMAGE##*:}"
+          fi
+          if [ -z "$TAG" ] || [ "$TAG" = "latest" ]; then
+            echo "Refusing to promote tag: '$TAG'"
+            exit 1
+          fi
+          aws ecr describe-images --repository-name myapp --image-ids imageTag=$TAG --query "imageDetails[0].imageTags" --output text
+          echo "Promoting tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Register new task definition
+        id: taskdef
+        run: |
+          aws ecs describe-task-definition --task-definition $PROD_FAMILY --query taskDefinition --output json \
+            | jq --arg IMAGE "$ECR_REPO:${{ steps.tag.outputs.tag }}" \
+              'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) | .containerDefinitions[0].image = $IMAGE' \
+            > taskdef.json
+          ARN=$(aws ecs register-task-definition --cli-input-json file://taskdef.json --query taskDefinition.taskDefinitionArn --output text)
+          rm -f taskdef.json
+          echo "arn=$ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to ECS
+        run: |
+          aws ecs update-service --cluster $CLUSTER --service $PROD_SERVICE \
+            --task-definition ${{ steps.taskdef.outputs.arn }} \
+            --query "service.deployments[0].id" --output text
+          aws ecs wait services-stable --cluster $CLUSTER --services $PROD_SERVICE
+
+      - name: Verify rollout
+        run: |
+          RESULT=$(aws ecs describe-services --cluster $CLUSTER --services $PROD_SERVICE \
+            --query "services[0].deployments[?status=='PRIMARY'] | [0].[rolloutState, taskDefinition]" --output text)
+          echo "$RESULT"
+          STATE=$(echo "$RESULT" | cut -f1)
+          TD=$(echo "$RESULT" | cut -f2)
+          if [ "$STATE" != "COMPLETED" ] || [ "$TD" != "${{ steps.taskdef.outputs.arn }}" ]; then
+            echo "Deployment did not complete with the new task definition."
+            exit 1
+          fi

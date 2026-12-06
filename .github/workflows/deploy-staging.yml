@@ -1,0 +1,70 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches:
+      - staging
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  ECR_REPO: 936533876784.dkr.ecr.ap-northeast-1.amazonaws.com/myapp
+  CLUSTER: myapp-cluster
+  SERVICE: staging-service
+  TASK_FAMILY: myapp-staging-task
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-1
+
+      - name: Login to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image (tag = commit SHA)
+        run: |
+          docker buildx build --platform linux/amd64 \
+            -t $ECR_REPO:${{ github.sha }} \
+            --push .
+
+      - name: Register new task definition
+        id: taskdef
+        run: |
+          aws ecs describe-task-definition --task-definition $TASK_FAMILY --query taskDefinition --output json \
+            | jq --arg IMAGE "$ECR_REPO:${{ github.sha }}" \
+              'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) | .containerDefinitions[0].image = $IMAGE' \
+            > taskdef.json
+          ARN=$(aws ecs register-task-definition --cli-input-json file://taskdef.json --query taskDefinition.taskDefinitionArn --output text)
+          rm -f taskdef.json
+          echo "arn=$ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to ECS
+        run: |
+          aws ecs update-service --cluster $CLUSTER --service $SERVICE \
+            --task-definition ${{ steps.taskdef.outputs.arn }} \
+            --query "service.deployments[0].id" --output text
+          aws ecs wait services-stable --cluster $CLUSTER --services $SERVICE
+
+      - name: Verify rollout
+        run: |
+          RESULT=$(aws ecs describe-services --cluster $CLUSTER --services $SERVICE \
+            --query "services[0].deployments[?status=='PRIMARY'] | [0].[rolloutState, taskDefinition]" --output text)
+          echo "$RESULT"
+          STATE=$(echo "$RESULT" | cut -f1)
+          TD=$(echo "$RESULT" | cut -f2)
+          if [ "$STATE" != "COMPLETED" ] || [ "$TD" != "${{ steps.taskdef.outputs.arn }}" ]; then
+            echo "Deployment did not complete with the new task definition."
+            exit 1
+          fi
