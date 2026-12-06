@@ -16,5 +16,10 @@ if [ -n "$DB_HOST" ]; then
 fi
 echo "Running prisma migrate deploy..."
 npx prisma migrate deploy
-echo "Migration done. Starting app..."
+echo "Migration done."
+if [ "$MIGRATE_ONLY" = "1" ]; then
+  echo "MIGRATE_ONLY=1: exiting after migration."
+  exit 0
+fi
+echo "Starting app..."
 exec npm start
