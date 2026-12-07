@@ -4,6 +4,7 @@
   "service": "app",
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
   "postCreateCommand": "npm install && npx prisma generate",
+  "postStartCommand": "npx prisma generate",
   "hostRequirements": {
     "cpus": 2
   },
