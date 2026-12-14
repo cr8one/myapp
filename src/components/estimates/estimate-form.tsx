@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Plus, Trash2, Copy, Lock, Unlock } from "lucide-react"
+import { Trash2, Copy, Lock, Unlock } from "lucide-react"
 import { calcEstimate, stripOverrides } from "@/lib/estimate/estimate"
 import type { EstimateResult, OtherLineInput, PressGroupInput } from "@/lib/estimate/estimate"
 import {
-  clearFormOverrides, emptyBody, emptyGroup, emptyHeader, freezeFormData, MAX_GROUPS, MAX_OTHERS, MAX_PLATE_MAKING, MAX_PROC, toEngineInput,
+  clearFormOverrides, emptyBody, emptyGroup, emptyHeader, freezeFormData, toEngineInput,
 } from "@/lib/estimate/form-types"
 import type { EstimateBody, EstimateHeader } from "@/lib/estimate/form-types"
 import type { PaperLineInput } from "@/lib/estimate/paper"
@@ -32,78 +32,8 @@ type Loaded = {
   standards: Standard[]
 }
 
-const HAN = ["", "4/6判", "菊判", "L判", "K判", "A判"]
-const SIZE_KINDS: [string, string][] = [["", "全判"], ["半切", "半切"], ["3切", "3切"], ["4切", "4切"], ["8切", "8切"]]
-const PRINT_KINDS: [string, string][] = [["", "薄紙"], ["厚紙印刷", "厚紙"], ["UV薄紙印刷", "UV薄紙"], ["UV厚紙印刷", "UV厚紙"]]
-const PROOFS = ["", "初校", "再校", "三校", "四校", "念校"]
-const COLORS = ["", "色校正", "青焼き"]
-const BASIS = ["", "個", "通1", "通2", "通3", "通4"]
-const TRAY_LABELS = [1, 2, 3, 4].map(n => `デジパックトレイ代 (${n}枚貼り)`)
-
-const inputCls = "w-full border border-gray-300 rounded px-2 py-1 text-sm bg-white disabled:bg-gray-50 disabled:text-gray-500"
-const cellCls = "border border-gray-300 rounded px-1.5 py-1 text-sm bg-white text-right tabular-nums disabled:bg-gray-50"
 const fmt = (v: number | null | undefined, d = 4) => (v === null || v === undefined ? "" : v.toLocaleString("ja-JP", { maximumFractionDigits: d }))
 const today = () => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
-
-function parseNum(t: string): number | null {
-  const s = t.normalize("NFKC").replace(/[,\s]/g, "")
-  if (s === "") return null
-  const n = Number(s)
-  return Number.isFinite(n) ? n : null
-}
-
-const manualCls = "border border-amber-400 bg-amber-50 rounded px-1.5 py-1 text-sm text-right tabular-nums disabled:text-gray-600"
-
-function NumField(props: { value: number | null; onChange: (v: number | null) => void; className?: string; placeholder?: string; disabled?: boolean; width?: string; hl?: boolean }) {
-  const { value, onChange, className, placeholder, disabled, width, hl } = props
-  const [text, setText] = useState(value === null ? "" : String(value))
-  useEffect(() => {
-    if (parseNum(text) !== value) setText(value === null ? "" : String(value))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value])
-  return (
-    <input
-      inputMode="decimal"
-      autoComplete="off"
-      disabled={disabled}
-      placeholder={placeholder}
-      value={text}
-      onChange={e => {
-        setText(e.target.value)
-        onChange(parseNum(e.target.value))
-      }}
-      className={`${hl && value !== null ? manualCls : className ?? cellCls} ${width ?? "w-full"}`}
-    />
-  )
-}
-
-function Field(props: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <label className={`block space-y-0.5 ${props.className ?? ""}`}>
-      <span className="text-[11px] text-gray-500">{props.label}</span>
-      {props.children}
-    </label>
-  )
-}
-
-// 金額の欄：空欄なら自動計算（薄い文字で、自動計算の値を出す）。入力すると、その金額が優先される
-function AmountCell(props: { label: string; manual: number | null | undefined; ref0: number | null | undefined; onChange: (v: number | null) => void }) {
-  return (
-    <div className="px-2 py-1 bg-slate-50 rounded">
-      <div className="text-[10px] text-gray-400">{props.label}{props.manual != null ? "（手入力）" : "（空欄＝自動）"}</div>
-      <NumField value={props.manual ?? null} onChange={props.onChange} placeholder={fmt(props.ref0, 0)} hl />
-    </div>
-  )
-}
-
-function ResultCell(props: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="px-2 py-1 bg-slate-50 rounded text-right">
-      <div className="text-[10px] text-gray-400 text-left">{props.label}</div>
-      <div className={`tabular-nums text-sm ${props.strong ? "font-bold text-slate-900" : "text-gray-800"}`}>{props.value || "　"}</div>
-    </div>
-  )
-}
 
 // ================= 読み込み =================
 export default function EstimateEditor(props: { mode: "new"; categoryId: string } | { mode: "edit"; id: string }) {
