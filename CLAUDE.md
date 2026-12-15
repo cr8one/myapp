@@ -2,7 +2,7 @@
 
 社内業務システム。FileMakerの各システムの移行先として、機能を順次作っている。
 本番：https://japansleevesystem.com ／ ステージング：https://staging.japansleevesystem.com
-リポジトリ：cr8one/myapp（非公開）。作業環境：GitHub Codespaces（.devcontainer。Node 20＋PostgreSQL 17）
+リポジトリ：cr8one/myapp（非公開）。作業環境：GitHub Codespaces（.devcontainer。Node 24＋PostgreSQL 17）
 
 ## 技術構成
 - Next.js 16（App Router）／ TypeScript ／ Prisma（出力先 src/generated/prisma。git管理外）／ PostgreSQL（Aurora）
