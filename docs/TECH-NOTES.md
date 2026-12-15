@@ -255,7 +255,7 @@ const s3 = new S3Client({
 ```
 cd ~/Downloads/myapp/japan-sleeve-system && git switch main && git pull origin main && npm install && npx prisma generate && npx prisma migrate deploy && npm run build
 ```
-- 【2026-12-07追加】GitHub Codespaces（.devcontainer。Node 20＋PostgreSQL 17、2コア）が使える。AWSのキーは入れない（AWS操作は手元のMacで）。確認は npm run build だけ（起動して画面を見ない）。使い終わったら必ず停止する（Stop Current Codespace）。無料枠は、個人のGitHub Freeで、月120コア時間とストレージ15GB（公式の説明。2026-12時点）。
+- 【2026-12-07追加】GitHub Codespaces（.devcontainer。Node 24＋PostgreSQL 17、2コア。2026-12-16に20から更新）が使える。AWSのキーは入れない（AWS操作は手元のMacで）。確認は npm run build だけ（起動して画面を見ない）。使い終わったら必ず停止する（Stop Current Codespace）。無料枠は、個人のGitHub Freeで、月120コア時間とストレージ15GB（公式の説明。2026-12時点）。
 - 初回は prisma generate が走らず、ビルドが Can't resolve '@/generated/prisma' で失敗した。対策に postStartCommand を足した（効果は未確認）。初回のビルド中にChromeが1回落ちた（原因は不明）。使用量（コア時間）は、まだ画面に出ていない。
 - マイグレーション履歴ズレが起きた場合：`npx prisma migrate resolve --applied <migration_name>`。それでもズレる場合は`npx prisma migrate reset --force`（ローカルDB全データ削除・全マイグレーション再適用）。
 - git pullでコンフリクトした場合：手動でマーカーを解消し、重複定義（型・関数・state）がないか確認してから`git add -A && git commit --no-edit`。
