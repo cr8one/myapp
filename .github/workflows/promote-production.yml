@@ -86,12 +86,26 @@ jobs:
 
       - name: Verify rollout
         run: |
-          RESULT=$(aws ecs describe-services --cluster $CLUSTER --services $PROD_SERVICE \
-            --query "services[0].deployments[?status=='PRIMARY'] | [0].[rolloutState, taskDefinition]" --output text)
-          echo "$RESULT"
-          STATE=$(echo "$RESULT" | cut -f1)
-          TD=$(echo "$RESULT" | cut -f2)
-          if [ "$STATE" != "COMPLETED" ] || [ "$TD" != "${{ steps.taskdef.outputs.arn }}" ]; then
-            echo "Deployment did not complete with the new task definition."
-            exit 1
-          fi
+          EXPECTED="${{ steps.taskdef.outputs.arn }}"
+          for i in $(seq 1 10); do
+            RESULT=$(aws ecs describe-services --cluster $CLUSTER --services $PROD_SERVICE \
+              --query "services[0].deployments[?status=='PRIMARY'] | [0].[rolloutState, taskDefinition]" --output text)
+            echo "attempt $i: $RESULT"
+            STATE=$(echo "$RESULT" | cut -f1)
+            TD=$(echo "$RESULT" | cut -f2)
+            if [ "$TD" != "$EXPECTED" ]; then
+              echo "PRIMARY is not the new task definition."
+              exit 1
+            fi
+            if [ "$STATE" = "COMPLETED" ]; then
+              echo "Rollout completed."
+              exit 0
+            fi
+            if [ "$STATE" = "FAILED" ]; then
+              echo "Rollout failed."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "Rollout did not complete within 5 minutes."
+          exit 1
