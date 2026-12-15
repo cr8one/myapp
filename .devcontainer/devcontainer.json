@@ -5,6 +5,9 @@
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
   "postCreateCommand": "npm install && npx prisma generate",
   "postStartCommand": "npx prisma generate",
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
   "hostRequirements": {
     "cpus": 2
   },
