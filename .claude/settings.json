@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "disableAutoMode": "disable",
+    "ask": [
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(aws *)",
+      "Bash(psql *)",
+      "Bash(rm *)"
+    ]
+  }
+}
