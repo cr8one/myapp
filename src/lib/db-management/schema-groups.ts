@@ -197,6 +197,16 @@ export const DB_SERVICE_GROUPS: DbServiceGroup[] = [
     ],
   },
   {
+    key: "midori",
+    label: "みどり会",
+    tables: [
+      { tableName: "t_midori_events", label: "みどり会 年度設定" },
+      { tableName: "t_midori_entries", label: "みどり会 エントリー（くじ番号）" },
+      { tableName: "t_midori_prizes", label: "みどり会 景品" },
+      { tableName: "t_midori_votes", label: "みどり会 投票" },
+    ],
+  },
+  {
     key: "dev",
     label: "開発営業管理",
     tables: [
