@@ -49,6 +49,10 @@ export async function POST(request: Request) {
       divisionCode = raw === null ? null : raw.padStart(3, "0")
     }
 
+    // みどり会のフラグ：列がない古いExcelでは更新しない（undefined）。列があれば "1" / 1 を true とする
+    const midoriMember: boolean | undefined = row["midoriMember"] !== undefined ? isChecked(row["midoriMember"]) : undefined
+    const midoriOrganizer: boolean | undefined = row["midoriOrganizer"] !== undefined ? isChecked(row["midoriOrganizer"]) : undefined
+
     const permissionData = {
       specView:     isDefaultTrueUnlessZero(row["specView"]),
       specEdit:     isChecked(row["specEdit"]),
@@ -84,6 +88,8 @@ export async function POST(request: Request) {
       phone: str(row["phone"]),
       employeeNo: str(row["employeeNo"]),
       ...(divisionCode !== undefined ? { divisionCode } : {}),
+      ...(midoriMember !== undefined ? { midoriMember } : {}),
+      ...(midoriOrganizer !== undefined ? { midoriOrganizer } : {}),
       gender: str(row["gender"]),
       employmentType: str(row["employmentType"]),
       role: row["role"] === "ADMIN" ? ("ADMIN" as const) : ("USER" as const),

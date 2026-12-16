@@ -9,6 +9,7 @@ const userSelect = {
   position: true, positionId: true, positionRef: { select: { id: true, name: true, sort_order: true } },
   mainBaseId: true,
   phone: true, employeeNo: true, divisionCode: true, gender: true, employmentType: true, role: true, createdAt: true, updatedAt: true, permission: true,
+  midoriMember: true, midoriOrganizer: true,
   departments: {
     include: { department: { select: { id: true, name: true } } },
   },
@@ -26,7 +27,7 @@ export async function PUT(
   if (session.user.role !== "ADMIN") return NextResponse.json({ error: "権限がありません" }, { status: 403 })
   const { id } = await params
   const body = await request.json()
-  const { lastName, firstName, furiganaLastName, furiganaFirstName, positionId, mainBaseId, phone, employeeNo, divisionCode, gender, employmentType, password, role, permission, departments, groups } = body
+  const { lastName, firstName, furiganaLastName, furiganaFirstName, positionId, mainBaseId, phone, employeeNo, divisionCode, gender, employmentType, password, role, permission, departments, groups, midoriMember, midoriOrganizer } = body
   if (divisionCode && !/^\d{3}$/.test(String(divisionCode))) return NextResponse.json({ error: "部門コードは数字3桁で入力してください" }, { status: 400 })
   const name = [lastName, firstName].filter(Boolean).join(" ")
   const positionMaster = positionId ? await prisma.mPosition.findUnique({ where: { id: positionId } }) : null
@@ -38,6 +39,9 @@ export async function PUT(
     phone, role, employeeNo: employeeNo || null, divisionCode: divisionCode || null, gender: gender || null, employmentType: employmentType || null,
   }
   if (password) data.password = await bcrypt.hash(password, 10)
+  // みどり会のフラグは、送られたときだけ更新する
+  if (typeof midoriMember === "boolean") data.midoriMember = midoriMember
+  if (typeof midoriOrganizer === "boolean") data.midoriOrganizer = midoriOrganizer
 
   const existing = permission
     ? await prisma.userPermission.findUnique({ where: { userId: id } })

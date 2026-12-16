@@ -46,6 +46,7 @@ type User = {
   position?: string; positionId?: string; mainBaseId?: string | null; positionRef?: { id: string; name: string; sort_order: number } | null
   phone?: string; employeeNo?: string; divisionCode?: string; gender?: string; employmentType?: string
   inkanImageKey?: string | null
+  midoriMember?: boolean; midoriOrganizer?: boolean
   role: "ADMIN" | "USER"; createdAt: string
   permission?: Permission
   departments: UserDept[]
@@ -144,6 +145,8 @@ export default function UsersPage() {
   const [inkanUploading, setInkanUploading] = useState(false)
   const [role, setRole] = useState<"ADMIN" | "USER">("USER")
   const [permission, setPermission] = useState<Permission>(defaultPermission)
+  const [midoriMember, setMidoriMember] = useState(false)
+  const [midoriOrganizer, setMidoriOrganizer] = useState(false)
   // 部署・グループ選択: { department_id, is_primary }[]
   const [selectedDepts, setSelectedDepts] = useState<{ department_id: string; is_primary: boolean }[]>([])
   const [selectedGroups, setSelectedGroups] = useState<{ group_id: string; is_primary: boolean }[]>([])
@@ -218,6 +221,7 @@ export default function UsersPage() {
     setLastName(""); setFirstName(""); setFuriganaLastName(""); setFuriganaFirstName(""); setEmail(""); setPassword("")
     setPositionId(""); setMainBaseId(""); setPhone(""); setEmployeeNo(""); setDivisionCode(""); setGender(""); setEmploymentType("")
     setRole("USER"); setPermission(defaultPermission)
+    setMidoriMember(false); setMidoriOrganizer(false)
     setSelectedDepts([]); setSelectedGroups([])
     setApproverSettings([]); setShowApproverForm(false); setEditApprover(null)
     setError(""); setEditUser(null); setShowForm(false)
@@ -295,6 +299,8 @@ export default function UsersPage() {
     setInkanPreviewUrl(null)
     if (user.inkanImageKey) fetchInkanPreview(user.inkanImageKey)
     setPermission({ ...defaultPermission, ...(user.permission ?? {}) })
+    setMidoriMember(user.midoriMember === true)
+    setMidoriOrganizer(user.midoriOrganizer === true)
     setSelectedDepts(user.departments.map(d => ({ department_id: d.department_id, is_primary: d.is_primary })))
     setSelectedGroups(user.groups.map(g => ({ group_id: g.group_id, is_primary: g.is_primary })))
     openFormWithHistory()
@@ -339,6 +345,7 @@ const handleInkanDelete = async () => {
       lastName, firstName, furiganaLastName, furiganaFirstName,
       email, password: password || undefined, positionId: positionId || null, mainBaseId: mainBaseId || null, phone, employeeNo, divisionCode, gender, employmentType, role,
       permission: role === "ADMIN" ? undefined : permission,
+      midoriMember, midoriOrganizer,
       departments: selectedDepts,
       groups: selectedGroups,
     }
@@ -783,6 +790,20 @@ const handleInkanDelete = async () => {
                 </div>
               </div>
             )}
+            {/* みどり会：ロールに関係なく設定できる（管理者も会員・幹事になれる） */}
+            <div className="space-y-2">
+              <Label>みどり会</Label>
+              <div className="border rounded p-3 flex flex-wrap gap-x-6 gap-y-1.5">
+                <label className="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="checkbox" autoComplete="off" checked={midoriMember} onChange={e => setMidoriMember(e.target.checked)} />
+                  みどり会会員
+                </label>
+                <label className="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="checkbox" autoComplete="off" checked={midoriOrganizer} onChange={e => setMidoriOrganizer(e.target.checked)} />
+                  みどり会幹事
+                </label>
+              </div>
+            </div>
             {role === "USER" && (
               <div className="space-y-2">
                 <Label>権限設定</Label>
@@ -870,6 +891,8 @@ const handleInkanDelete = async () => {
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-gray-800">{user.name}</span>
                       {user.role === "ADMIN" && <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full shrink-0">ADMIN</span>}
+                      {user.midoriMember && <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full shrink-0">みどり会</span>}
+                      {user.midoriOrganizer && <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full shrink-0">幹事</span>}
                     </div>
                   </td>
                   <td className="px-3 py-2 text-gray-600 truncate" title={user.email}>{user.email}</td>
