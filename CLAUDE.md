@@ -36,7 +36,7 @@
 2. `git switch staging && git merge work/＜内容＞ && git push origin staging`（ステージングに自動デプロイ）
 3. staging.japansleevesystem.com で確認
 4. GitHub Actions「Promote to Production」を実行（image_tag は空欄）。本番へ出る
-5. 本番に出したあと、staging を PR で main に取り込む（手順は未整備。docs/STATUS.md）
+5. 本番に出したあと、staging を PR で main に取り込む（2026-12-16に実施）。GitHub で compare/main...staging を開き、Able to merge と Files changed を確認して、「Create a merge commit」でマージする（squash・rebase は使わない。staging に取り込みのコミットが多く、履歴がずれて次回に余計な衝突が出るため）。取り込み後、main が staging より先に進むことがある（ワークフロー・docs の変更）。中身の変わらないデプロイを走らせないよう、staging へ戻すのは次の作業のときでよい
 - イメージのタグはコミットSHA。latest は使わない
 - マイグレーションは、サービスの入れ替えの前に、専用タスク（MIGRATE_ONLY=1）で1回だけ走る。失敗すると、本番は前のバージョンのまま動く
 - 細かい変更のたびにデプロイしない。ある程度まとめる。所要は8〜10分ほど（2026-12-06のヘルスチェック短縮後は未測定）
