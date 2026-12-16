@@ -3,7 +3,7 @@ import Link from "next/link"
 import {
   Gauge, ScrollText, JapaneseYen, Handshake, Settings, ShieldCheck,
   Megaphone, Wrench, Tag,
-  BookOpen, FileText, CalendarDays, PenTool, Monitor, BookUser, ClipboardList, ReceiptText
+  BookOpen, FileText, CalendarDays, PenTool, Monitor, BookUser, ClipboardList, ReceiptText, Gift
 } from "lucide-react"
 
 type Announcement = {
@@ -18,7 +18,7 @@ type Permission = {
 } | null
 type Props = {
   userName: string; isAdmin: boolean
-  announcements: Announcement[]; permission: Permission; mobileServices: string[]
+  announcements: Announcement[]; permission: Permission; mobileServices: string[]; canViewMidori: boolean
 }
 
 const CATEGORY_STYLES: Record<string, { color: string; icon: React.ReactNode }> = {
@@ -79,6 +79,7 @@ const VIEW_FLAG_MAP: Record<string, keyof NonNullable<Permission>> = {
 }
 
 const SERVICE_CARDS = [
+  { label: "みどり会",    href: "/dashboard/midori",    icon: "midori",   desc: "納会の景品投票",                color: "text-green-600 bg-green-50" },
   { label: "仕様書",      href: "/dashboard/products",  icon: "spec",     desc: "仕様一覧・パーツ一覧",          color: "text-indigo-600 bg-indigo-50" },
   { label: "見積書",      href: "/dashboard/estimates", icon: "estimate", desc: "見積一覧",                      color: "text-emerald-600 bg-emerald-50" },
   { label: "電子申請",    href: "/dashboard/eapp",      icon: "eapp",     desc: "経理精算・稟議書・得意先登録",   color: "text-sky-600 bg-sky-50" },
@@ -99,6 +100,7 @@ const SERVICE_CARDS = [
 ]
 
 function ServiceIcon({ icon, className }: { icon: string; className?: string }) {
+  if (icon === "midori")   return <Gift className={className} />
   if (icon === "spec")     return <ScrollText className={className} />
   if (icon === "estimate") return <JapaneseYen className={className} />
   if (icon === "eapp")     return <EApplicationIcon className={className} />
@@ -119,10 +121,12 @@ function ServiceIcon({ icon, className }: { icon: string; className?: string }) 
   return null
 }
 
-export default function DashboardClient({ userName, isAdmin, announcements: initial, permission, mobileServices }: Props) {
+export default function DashboardClient({ userName, isAdmin, announcements: initial, permission, mobileServices, canViewMidori }: Props) {
   const announcements = initial
 
   const canView = (icon: string): boolean => {
+    // みどり会は、権限ではなく、ユーザーマスタの会員・幹事フラグで決める
+    if (icon === "midori") return canViewMidori
     if (isAdmin) return true
     if (icon === "system") return false
     const key = VIEW_FLAG_MAP[icon]

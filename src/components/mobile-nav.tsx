@@ -13,10 +13,12 @@ export function MobileNav({
   isAdmin,
   permission,
   mobileServices,
+  canViewMidori,
 }: {
   isAdmin: boolean
   permission: Permission
   mobileServices: string[]
+  canViewMidori: boolean
 }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -39,6 +41,7 @@ export function MobileNav({
 
   // 閲覧権限があるか（サイドバーの canView と同じ判定）
   const hasViewPermission = (icon?: string): boolean => {
+    if (icon === "midori") return canViewMidori
     if (isAdmin) return true
     if (!icon || !VIEW_FLAG_MAP[icon]) return true
     if (!permission) return true

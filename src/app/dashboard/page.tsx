@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { getMobileEnabledServices } from "@/lib/mobile-services"
 import DashboardClient from "@/components/dashboard-client"
+import { canViewMidoriFor } from "@/lib/midori"
 export default async function DashboardPage() {
   const session = await auth()
   if (!session) redirect("/login")
@@ -29,6 +30,7 @@ export default async function DashboardPage() {
     where: { userId: session.user.id },
   })
   const mobileServices = await getMobileEnabledServices()
+  const canViewMidori = await canViewMidoriFor(session.user.id)
   return (
     <DashboardClient
       userName={session.user?.name ?? session.user?.email ?? ""}
@@ -36,6 +38,7 @@ export default async function DashboardPage() {
       announcements={announcements}
       permission={permission}
       mobileServices={mobileServices}
+      canViewMidori={canViewMidori}
     />
   )
 }
