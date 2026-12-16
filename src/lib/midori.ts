@@ -151,3 +151,51 @@ export async function replaceVotes(event: EventLike, user: MidoriUser, prizeIds:
   }
   return { ok: true, prize_ids: ids }
 }
+
+export type PrizeInput = {
+  prize_no: number
+  name: string
+  model_no: string | null
+  description: string | null
+  url: string | null
+  price: number | null
+  image_key: string | null
+}
+
+const optText = (v: unknown): string | null => {
+  if (v === null || v === undefined) return null
+  const s = String(v).trim()
+  return s === "" ? null : s
+}
+
+// 景品の入力チェック（登録・編集で共通）。正しくなければ、エラーの文言を返す
+export function parsePrizeInput(b: Record<string, unknown>, isImageKey: (k: unknown) => boolean): { ok: true; data: PrizeInput } | { ok: false; error: string } {
+  const prizeNo = Number(b.prize_no)
+  if (!Number.isInteger(prizeNo) || prizeNo < 1 || prizeNo > 9999) return { ok: false, error: "番号は1〜9999の整数で入力してください" }
+  const name = optText(b.name)
+  if (!name) return { ok: false, error: "景品名を入力してください" }
+  if (name.length > 200) return { ok: false, error: "景品名は200文字以内で入力してください" }
+  const url = optText(b.url)
+  // href に埋め込むので、http(s) のリンクだけを受け付ける
+  if (url && !/^https?:\/\/\S+$/i.test(url)) return { ok: false, error: "リンクは http:// か https:// で始まるURLを入力してください" }
+  const priceText = optText(b.price)?.replace(/[,，円¥\s]/g, "") ?? null
+  let price: number | null = null
+  if (priceText) {
+    price = Number(priceText)
+    if (!Number.isInteger(price) || price < 0) return { ok: false, error: "価格は0以上の整数で入力してください" }
+  }
+  const imageKey = optText(b.image_key)
+  if (imageKey && !isImageKey(imageKey)) return { ok: false, error: "画像のキーが正しくありません" }
+  return {
+    ok: true,
+    data: {
+      prize_no: prizeNo,
+      name,
+      model_no: optText(b.model_no),
+      description: optText(b.description),
+      url,
+      price,
+      image_key: imageKey,
+    },
+  }
+}
