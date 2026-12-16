@@ -9,7 +9,7 @@
 | ドメイン | japansleevesystem.com |
 | ECSクラスター | myapp-cluster |
 | ECSサービス | prod-service-v2 |
-| タスク定義 | myapp-task:26（2026-12-06時点。昇格のたびに増える）（cpu 256／memory 2048。2026-10-02に512MBから変更） |
+| タスク定義 | myapp-task:27（2026-12-16時点。昇格のたびに増える。Node 24。イメージのタグ faaedefee7ce779fe10ca511c52428217739e52a。1つ前は myapp-task:26／イメージ 4b2e10adc371214e4380566bc5745d6b5f2926cd）（cpu 256／memory 2048。2026-10-02に512MBから変更） |
 | ECR | 936533876784.dkr.ecr.ap-northeast-1.amazonaws.com/myapp |
 | リージョン | ap-northeast-1 |
 | Aurora endpoint | japan-sleeve-db.cluster-cmzckh6dcmpn.ap-northeast-1.rds.amazonaws.com |
