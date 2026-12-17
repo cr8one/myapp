@@ -72,6 +72,8 @@ export default function MidoriPrizesPage() {
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
+  const importRef = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState(false)
 
   const applyEvent = (e: EventData | null) => {
     setEvent(e)
@@ -183,6 +185,48 @@ export default function MidoriPrizesPage() {
     if (!res.ok) { setError(data.error ?? "削除に失敗しました"); return }
     await loadPrizes()
     setMessage("景品を削除しました")
+  }
+
+  // Excelの出力・取り込み（ユーザーマスタと同じ流儀）
+  const handleExport = () => { window.location.href = "/api/midori/prizes/export" }
+  const postImport = async (file: File, dryRun: boolean) => {
+    const fd = new FormData()
+    fd.append("file", file)
+    fd.append("dry_run", dryRun ? "1" : "0")
+    const res = await fetch("/api/midori/prizes/import", { method: "POST", body: fd })
+    const data = await res.json().catch(() => ({}))
+    return { ok: res.ok, data }
+  }
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    setMessage(""); setError(""); setImporting(true)
+    try {
+      // 1回目：書き込まずに、件数とエラーを確かめる
+      const check = await postImport(file, true)
+      if (!check.ok) { setError(check.data.error ?? "取り込みの確認に失敗しました"); return }
+      const errs: string[] = check.data.errors ?? []
+      const errText = errs.length > 0 ? `\n\n次の${errs.length}行は取り込みません：\n${errs.join("\n")}` : ""
+      if (check.data.created === 0 && check.data.updated === 0) {
+        setError(`取り込む行がありません（変更なし${check.data.unchanged}件）${errText}`)
+        return
+      }
+      const ok = confirm(
+        `${check.data.year}年度の景品に取り込みます。\n` +
+        `追加${check.data.created}件、更新${check.data.updated}件（変更なし${check.data.unchanged}件）\n` +
+        `画像は変わりません。Excelにない景品は、消しません。${errText}\n\nよろしいですか？`,
+      )
+      if (!ok) return
+      // 2回目：書き込む
+      const run = await postImport(file, false)
+      if (!run.ok) { setError(run.data.error ?? "取り込みに失敗しました"); return }
+      await loadPrizes()
+      setMessage(`取り込みました：追加${run.data.created}件、更新${run.data.updated}件（変更なし${run.data.unchanged}件）`)
+      if ((run.data.errors ?? []).length > 0) setError(`取り込まなかった行：\n${run.data.errors.join("\n")}`)
+    } finally {
+      setImporting(false)
+    }
   }
 
   const inputCls = "w-full"
@@ -303,10 +347,19 @@ export default function MidoriPrizesPage() {
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="font-semibold">景品の一覧（{prizes.length}件）</h2>
-          {event && editId === undefined && <Button size="sm" onClick={openNew}>景品を登録</Button>}
+          {event && editId === undefined && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={handleExport}>Excel出力</Button>
+              <Button variant="outline" size="sm" onClick={() => importRef.current?.click()} disabled={importing}>
+                {importing ? "取り込み中..." : "Excel取り込み"}
+              </Button>
+              <input ref={importRef} type="file" accept=".xlsx" autoComplete="off" className="hidden" onChange={handleImport} />
+              <Button size="sm" onClick={openNew}>景品を登録</Button>
+            </div>
+          )}
         </div>
         {message && <p className="text-sm text-green-700 mb-2">{message}</p>}
-        {editId === undefined && error && <p className="text-sm text-red-600 mb-2">{error}</p>}
+        {editId === undefined && error && <p className="text-sm text-red-600 mb-2 whitespace-pre-line">{error}</p>}
         {!event ? (
           <p className="text-gray-500 text-sm">先に、年度の設定を登録してください。</p>
         ) : prizes.length === 0 ? (

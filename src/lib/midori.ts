@@ -199,3 +199,14 @@ export function parsePrizeInput(b: Record<string, unknown>, isImageKey: (k: unkn
     },
   }
 }
+
+// 景品のExcel（出力と取り込みで共通）。シート名と列名。画像は含めない
+export const PRIZE_SHEET = "景品"
+export const PRIZE_COLS = {
+  prize_no: "景品番号",
+  name: "名前",
+  model_no: "型番",
+  description: "内容",
+  url: "リンク",
+  price: "価格",
+} as const
