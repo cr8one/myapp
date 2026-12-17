@@ -36,13 +36,13 @@ export default function ForgotPasswordPage() {
           <>
             <p className="text-sm">登録があれば、メールを送りました。</p>
             <p className="text-xs text-gray-500">
-              メールに書かれた仮パスワードで、ログインしてください。数分たってもメールが届かないときは、システム管理者に連絡してください。
+              メールに書かれたパスワードで、ログインしてください。数分たってもメールが届かないときは、システム管理者に連絡してください。
             </p>
           </>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <p className="text-xs text-gray-500">
-              登録されているメールアドレスを入れてください。仮パスワードを、メールでお送りします。
+              登録されているメールアドレスを入れてください。ログイン用のパスワードを、メールでお送りします。このメールを送ると、以前のパスワードは使えなくなります。
             </p>
             <div className="space-y-1">
               <Label htmlFor="email">メールアドレス</Label>

@@ -21,12 +21,13 @@ const LOGIN_URL = "https://japansleevesystem.com/login"
 // 仮パスワードは、本文にだけ入れる。ログには出さない
 export async function sendTemporaryPasswordMail(to: string, temporaryPassword: string) {
   const text = [
-    "Japan Sleeve System の仮パスワードをお送りします。",
+    "Japan Sleeve System のログイン用パスワードをお送りします。",
     "",
-    `仮パスワード：${temporaryPassword}`,
-    "",
-    "このメールアドレスと、上の仮パスワードで、ログインしてください。",
+    "このメールアドレスと、次のパスワードでログインしてください。",
+    `パスワード：${temporaryPassword}`,
     LOGIN_URL,
+    "",
+    "このメールの送信により、以前のパスワードは使えなくなりました。",
     "",
     "パスワードの変更が必要なときは、システム管理者に連絡してください。",
     "このメールに心当たりがないときも、システム管理者に連絡してください。",
@@ -34,7 +35,7 @@ export async function sendTemporaryPasswordMail(to: string, temporaryPassword: s
   await transporter.sendMail({
     from: `Japan Sleeve <${process.env.SMTP_FROM}>`,
     to,
-    subject: "【Japan Sleeve System】仮パスワードのお知らせ",
+    subject: "【Japan Sleeve System】ログイン用パスワードのお知らせ",
     text,
   })
 }
