@@ -239,7 +239,18 @@ export default function MidoriVotePage() {
     )
   }
 
-  if (!board) return <div>{header}{periodBox}<p className="text-red-600">{loadError || "読み込みに失敗しました"}</p></div>
+  if (!board) {
+    // エントリー直後などで、景品をまだ取りに行っている間は「読み込み中」を出す（エラーがあるときだけ、エラーを出す）
+    return (
+      <div>
+        {header}
+        {periodBox}
+        {loadError
+          ? <p className="text-red-600">{loadError}</p>
+          : <p className="animate-pulse text-gray-500">読み込み中...</p>}
+      </div>
+    )
+  }
 
   const rate = board.stats.member_count > 0 ? Math.round((board.stats.voted_member_count / board.stats.member_count) * 1000) / 10 : 0
   const maxCount = Math.max(1, ...board.prizes.map(p => p.vote_count))
