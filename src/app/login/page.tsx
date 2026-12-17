@@ -395,6 +395,12 @@ export default function LoginPage() {
             </button>
           </form>
 
+          <p style={{ textAlign: "center", marginTop: 16 }}>
+            <a href="/forgot-password" style={{ fontSize: "0.75rem", color: "#7a8a9a", textDecoration: "underline" }}>
+              初めての方・パスワードを忘れた方はこちら
+            </a>
+          </p>
+
           <p
             style={{
               fontFamily: "'DM Sans', sans-serif",
