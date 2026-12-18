@@ -271,31 +271,31 @@ export default function MidoriVotePage() {
       {board.prizes.length === 0 ? (
         <p className="text-gray-500">景品は、まだ登録されていません。</p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 mb-8">
           {board.prizes.map(p => {
             const mine = draft[p.id] ?? 0
             return (
               <div key={p.id} className={`bg-white border rounded-xl overflow-hidden flex flex-col ${mine > 0 ? "border-green-500 ring-2 ring-green-200" : ""}`}>
-                <div className="aspect-[4/3] bg-gray-50 flex items-center justify-center">
+                <div className="relative overflow-hidden aspect-square bg-gray-50 flex items-center justify-center">
                   {p.image_url
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={p.image_url} alt={p.name} className="w-full h-full object-contain" />
+                    ? <img src={p.image_url} alt={p.name} className="absolute inset-0 w-full h-full object-contain p-2" />
                     : <Gift className="w-12 h-12 text-gray-300" />}
                 </div>
-                <div className="p-4 flex-1 flex flex-col gap-1">
+                <div className="p-3 flex-1 flex flex-col gap-1">
                   <p className="text-xs text-gray-500">No. {p.prize_no}</p>
-                  <p className="font-semibold text-gray-800">{p.name}</p>
+                  <p className="text-sm font-semibold text-gray-800 line-clamp-2">{p.name}</p>
                   {p.model_no && <p className="text-xs text-gray-500">型番：{p.model_no}</p>}
-                  {p.description && <p className="text-sm text-gray-600 whitespace-pre-wrap mt-1">{p.description}</p>}
+                  {p.description && <p className="text-xs text-gray-600 whitespace-pre-wrap mt-1 line-clamp-3">{p.description}</p>}
                   {p.url && (
                     <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline inline-flex items-center gap-1 mt-1">
                       詳しく見る<ExternalLink className="w-3 h-3" />
                     </a>
                   )}
-                  <div className="mt-auto pt-3 flex items-center justify-between">
+                  <div className="mt-auto pt-3 flex flex-col gap-2">
                     <span className="text-sm text-gray-600">現在 <span className="font-bold text-gray-800">{p.vote_count}</span> 票</span>
                     {canVote ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-center gap-2">
                         <Button variant="outline" size="icon-sm" onClick={() => change(p.id, -1)} disabled={saving || mine === 0} aria-label="1票減らす"><Minus className="w-4 h-4" /></Button>
                         <span className="w-6 text-center font-bold text-green-700">{mine}</span>
                         <Button variant="outline" size="icon-sm" onClick={() => change(p.id, 1)} disabled={saving || remaining <= 0} aria-label="1票増やす"><Plus className="w-4 h-4" /></Button>
