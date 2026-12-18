@@ -1,16 +1,11 @@
 "use client"
-import { useState, useEffect, useRef } from "react"
-import * as THREE from "three"
+import { useState, useEffect } from "react"
 
 export default function LoginPage() {
   const [csrfToken, setCsrfToken] = useState("")
   const [error, setError] = useState("")
   const [mounted, setMounted] = useState(false)
   const [loading, setLoading] = useState(false)
-  const scatteringRef = useRef(false) // 散る効果の管理
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const frameRef = useRef<number>(0)
-  const formRef = useRef<HTMLFormElement>(null) // フォームの参照を追加
 
   useEffect(() => {
     fetch("/api/auth/csrf")
@@ -22,150 +17,8 @@ export default function LoginPage() {
     setTimeout(() => setMounted(true), 150)
   }, [])
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-    })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(window.innerWidth, window.innerHeight)
-    renderer.setClearColor(0xf7f8fa, 1)
-
-    const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(
-      60,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      100
-    )
-    camera.position.z = 6
-
-    type OrbitalParticle = {
-      mesh: THREE.Mesh
-      orbitA: number
-      orbitB: number
-      speed: number
-      phase: number
-      tiltX: number
-      tiltZ: number
-      centerX: number
-      centerY: number
-    }
-
-    const particles: OrbitalParticle[] = []
-    const particleGeo = new THREE.SphereGeometry(0.022, 8, 8)
-
-    // CMYKカラー（薄め）
-    const cmykColors = [
-      0x7fd4e0,
-      0xe87fb0,
-      0xf0d060,
-      0x909090,
-      0xb0c8d8,
-      0xd8b0c8,
-    ]
-
-    for (let i = 0; i < 130; i++) {
-      const color = cmykColors[Math.floor(Math.random() * cmykColors.length)]
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: Math.random() * 0.45 + 0.15,
-      })
-      const mesh = new THREE.Mesh(particleGeo, mat)
-      scene.add(mesh)
-
-      particles.push({
-        mesh,
-        orbitA: Math.random() * 3.5 + 1.2,
-        orbitB: Math.random() * 2.2 + 0.7,
-        speed: (Math.random() * 0.003 + 0.0008) * (Math.random() > 0.5 ? 1 : -1),
-        phase: Math.random() * Math.PI * 2,
-        tiltX: (Math.random() - 0.5) * Math.PI,
-        tiltZ: (Math.random() - 0.5) * Math.PI * 0.5,
-        centerX: (Math.random() - 0.5) * 2.5,
-        centerY: (Math.random() - 0.5) * 2,
-      })
-    }
-
-    // 薄いグリッド線の描画
-    const gridMat = new THREE.LineBasicMaterial({
-      color: 0xe0e8f0,
-      transparent: true,
-      opacity: 0.5,
-    })
-    for (let i = -6; i <= 6; i++) {
-      const hGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-9, i * 0.75, -2),
-        new THREE.Vector3(9, i * 0.75, -2),
-      ])
-      scene.add(new THREE.Line(hGeo, gridMat))
-      const vGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(i * 1.2, -6, -2),
-        new THREE.Vector3(i * 1.2, 6, -2),
-      ])
-      scene.add(new THREE.Line(vGeo, gridMat))
-    }
-
-    const mouse = { x: 0, y: 0 }
-    const handleMouseMove = (e: MouseEvent) => {
-      mouse.x = (e.clientX / window.innerWidth - 0.5) * 1.5
-      mouse.y = (e.clientY / window.innerHeight - 0.5) * 1.5
-    }
-    window.addEventListener("mousemove", handleMouseMove)
-
-    let t = 0
-    const animate = () => {
-      frameRef.current = requestAnimationFrame(animate)
-      t += 1
-
-      // パーティクルの座標更新
-      for (const p of particles) {
-        const angle = p.phase + t * p.speed
-        if (scatteringRef.current) {
-          // エフェクトをより顕著にするため増加量を拡大
-          p.orbitA += 0.02
-          p.orbitB += 0.02
-        }
-        const x = p.centerX + Math.cos(angle) * p.orbitA
-        const y = p.centerY + Math.sin(angle) * p.orbitB
-        const cosX = Math.cos(p.tiltX)
-        const sinX = Math.sin(p.tiltX)
-        const cosZ = Math.cos(p.tiltZ)
-        const sinZ = Math.sin(p.tiltZ)
-        p.mesh.position.x = x * cosZ - y * sinZ * cosX
-        p.mesh.position.y = x * sinZ + y * cosZ * cosX
-        p.mesh.position.z = y * sinX - 1
-      }
-
-      camera.position.x += (mouse.x - camera.position.x) * 0.05
-      camera.position.y += (-mouse.y - camera.position.y) * 0.05
-      camera.lookAt(0, 0, 0)
-      renderer.render(scene, camera)
-    }
-    animate()
-
-    const handleResize = () => {
-      camera.aspect = window.innerWidth / window.innerHeight
-      camera.updateProjectionMatrix()
-      renderer.setSize(window.innerWidth, window.innerHeight)
-    }
-    window.addEventListener("resize", handleResize)
-
-    return () => {
-      cancelAnimationFrame(frameRef.current)
-      window.removeEventListener("mousemove", handleMouseMove)
-      window.removeEventListener("resize", handleResize)
-      renderer.dispose()
-    }
-  }, [])
-
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: "#ffffff" }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap');
 
@@ -210,23 +63,6 @@ export default function LoginPage() {
         .submit-btn:hover { background: #16304f; }
         .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
       `}</style>
-
-      {/* Three.js の描画キャンバス */}
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 w-full h-full"
-        style={{ zIndex: 1 }}
-      />
-
-      {/* 中央グロー */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          zIndex: 2,
-          background:
-            "radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0.75) 0%, transparent 65%)",
-        }}
-      />
 
       {/* ログインカード */}
       <div
@@ -277,20 +113,9 @@ export default function LoginPage() {
 
           {/* ログインフォーム */}
           <form
-            ref={formRef}
             method="POST"
             action="/api/auth/callback/credentials"
-            onSubmit={(e) => {
-              // 散るエフェクトのため一旦送信をキャンセルし、後から送信する
-              e.preventDefault()
-              setLoading(true)
-              scatteringRef.current = true
-              // エフェクトを十分に見せるために、1.5秒後にフォーム送信を実施
-              setTimeout(() => {
-                // プログラム的に送信
-                if (formRef.current) formRef.current.submit()
-              }, 1500)
-            }}
+            onSubmit={() => setLoading(true)}
             style={{
               display: "flex",
               flexDirection: "column",
