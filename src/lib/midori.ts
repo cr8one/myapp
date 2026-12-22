@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { getSessionUser } from "@/lib/permissions"
 import { periodOf } from "@/lib/midori-shared"
+import { buildMidoriReport, type MidoriReport, type ReportRaw } from "@/lib/midori-report"
 
 // みどり会（納会）の景品投票：権限の判定・年度の取得・くじ番号の採番・投票の置き換え
 // 画面からも使う部品（期間・JST）は midori-shared.ts にある
@@ -198,6 +199,55 @@ export function parsePrizeInput(b: Record<string, unknown>, isImageKey: (k: unkn
       image_key: imageKey,
     },
   }
+}
+
+// 幹事用の集計（集計画面と、その Excel 出力で共通）。今の年度を読むだけで、書き込まない。
+// 未エントリー：会員フラグがあり、この年度のエントリーがない人（フラグを外されたあとでエントリーが残る人は、投票明細の側に載る）
+export async function loadMidoriReport(event: { id: string; year: number; title: string; votes_per_user: number }): Promise<MidoriReport> {
+  const userSelect = { id: true, name: true, email: true, midoriMember: true } as const
+  const [prizes, entries, votes, notEntered] = await Promise.all([
+    prisma.midoriPrize.findMany({
+      where: { event_id: event.id },
+      select: { id: true, prize_no: true, name: true, model_no: true, description: true, url: true, price: true },
+    }),
+    prisma.midoriEntry.findMany({
+      where: { event_id: event.id },
+      select: { user_id: true, lottery_no: true, user: { select: userSelect } },
+    }),
+    prisma.midoriVote.findMany({
+      where: { event_id: event.id },
+      select: { user_id: true, prize_id: true, user: { select: userSelect } },
+    }),
+    prisma.user.findMany({
+      where: { midoriMember: true, midoriEntries: { none: { event_id: event.id } } },
+      select: {
+        name: true, email: true, furiganaLastName: true, furiganaFirstName: true,
+        departments: { select: { is_primary: true, department: { select: { name: true } } } },
+      },
+    }),
+  ])
+
+  const users = new Map<string, ReportRaw["users"][number]>()
+  for (const { user: u } of [...entries, ...votes]) {
+    users.set(u.id, { id: u.id, name: u.name, email: u.email, is_member: u.midoriMember })
+  }
+
+  return buildMidoriReport({
+    event: { year: event.year, title: event.title, votes_per_user: event.votes_per_user },
+    prizes,
+    users: [...users.values()],
+    entries: entries.map((e) => ({ user_id: e.user_id, lottery_no: e.lottery_no })),
+    votes: votes.map((v) => ({ user_id: v.user_id, prize_id: v.prize_id })),
+    not_entered: notEntered.map((u) => {
+      const dept = u.departments.find((d) => d.is_primary) ?? u.departments[0]
+      return {
+        name: u.name,
+        email: u.email,
+        furigana: [u.furiganaLastName, u.furiganaFirstName].filter(Boolean).join(" "),
+        department: dept?.department.name ?? null,
+      }
+    }),
+  })
 }
 
 // 景品のExcel（出力と取り込みで共通）。シート名と列名。画像は含めない

@@ -237,6 +237,7 @@ export default function MidoriPrizesPage() {
         <Link href="/dashboard/midori"><Button variant="outline" size="sm">投票画面</Button></Link>
         <Link href="/dashboard/midori/members"><Button variant="outline" size="sm">会員一覧</Button></Link>
         <Link href="/dashboard/midori/print"><Button variant="outline" size="sm">くじ印刷</Button></Link>
+        <Link href="/dashboard/midori/report"><Button variant="outline" size="sm">集計</Button></Link>
       </div>
     </div>
   )

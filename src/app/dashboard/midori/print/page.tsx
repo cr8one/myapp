@@ -133,6 +133,7 @@ export default function MidoriPrintPage() {
       <div className="flex gap-2">
         <Link href="/dashboard/midori/prizes"><Button variant="outline" size="sm">景品管理</Button></Link>
         <Link href="/dashboard/midori/members"><Button variant="outline" size="sm">会員一覧</Button></Link>
+        <Link href="/dashboard/midori/report"><Button variant="outline" size="sm">集計</Button></Link>
         {data && data.prizes.length > 0 && (
           <Button size="sm" onClick={() => window.print()} className="flex items-center gap-1.5">
             <Printer className="w-4 h-4" />印刷
