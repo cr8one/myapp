@@ -38,6 +38,7 @@ export default function MidoriMembersPage() {
       <div className="flex gap-2">
         <Link href="/dashboard/midori"><Button variant="outline" size="sm">投票画面</Button></Link>
         <Link href="/dashboard/midori/prizes"><Button variant="outline" size="sm">景品管理</Button></Link>
+        <Link href="/dashboard/midori/print"><Button variant="outline" size="sm">くじ印刷</Button></Link>
       </div>
     </div>
   )
