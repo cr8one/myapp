@@ -35,6 +35,8 @@ model User {
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
   dppMember   Boolean                @default(false) @map("dpp_member")
+  midoriMember    Boolean            @default(false) @map("midori_member")
+  midoriOrganizer Boolean            @default(false) @map("midori_organizer")
   shortName   String?                @map("short_name")
   products    Product[]
   exhibitions DevExhibitionVisitor[]
@@ -59,6 +61,8 @@ model User {
   eappSystemStaffEntries          MEappSystemStaff[]
   voucherPartners                 MVoucherPartner[] @relation("VoucherPartnerStaff")
   voucherManagerEntries           MVoucherManager[]
+  midoriEntries                   MidoriEntry[]
+  midoriVotes                     MidoriVote[]
 }
 model UserPermission {
   id            String   @id @default(cuid())
@@ -2509,4 +2513,70 @@ model EstCategory {
   updated_at          DateTime     @updatedAt
   estimates           Estimate[]
   @@map("m_est_categories")
+}
+
+// みどり会（納会）の景品投票。年度ごとの設定・くじ番号の採番
+model MidoriEvent {
+  id              String        @id @default(cuid())
+  year            Int           @unique
+  title           String
+  vote_start_at   DateTime
+  vote_end_at     DateTime
+  votes_per_user  Int           @default(3)
+  next_lottery_no Int           @default(1)
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+  entries         MidoriEntry[]
+  prizes          MidoriPrize[]
+  votes           MidoriVote[]
+  @@map("t_midori_events")
+}
+
+// みどり会のエントリー（くじ番号）。取り消しはない
+model MidoriEntry {
+  id         String      @id @default(cuid())
+  event_id   String
+  event      MidoriEvent @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  user_id    String
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  lottery_no Int
+  created_at DateTime    @default(now())
+  @@unique([event_id, user_id])
+  @@unique([event_id, lottery_no])
+  @@map("t_midori_entries")
+}
+
+// みどり会の景品。price は幹事だけに見せる
+model MidoriPrize {
+  id          String       @id @default(cuid())
+  event_id    String
+  event       MidoriEvent  @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  prize_no    Int
+  name        String
+  model_no    String?
+  description String?      @db.Text
+  url         String?
+  price       Int?
+  image_key   String?
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @updatedAt
+  votes       MidoriVote[]
+  @@unique([event_id, prize_no])
+  @@map("t_midori_prizes")
+}
+
+// みどり会の投票。1行が1票（くじの番号札1枚）。slot の一意制約で1人の票数の上限を保証する
+model MidoriVote {
+  id         String      @id @default(cuid())
+  event_id   String
+  event      MidoriEvent @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  user_id    String
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  prize_id   String
+  prize      MidoriPrize @relation(fields: [prize_id], references: [id], onDelete: NoAction)
+  slot       Int
+  created_at DateTime    @default(now())
+  @@unique([event_id, user_id, slot])
+  @@index([prize_id])
+  @@map("t_midori_votes")
 }

@@ -10,6 +10,7 @@ const userSelect = {
   position: true, positionId: true, positionRef: { select: { id: true, name: true, sort_order: true } },
   mainBaseId: true,
   phone: true, employeeNo: true, divisionCode: true, gender: true, employmentType: true, role: true, createdAt: true, updatedAt: true, permission: true, inkanImageKey: true,
+  midoriMember: true, midoriOrganizer: true,
   departments: {
     include: { department: { select: { id: true, name: true, sort_order: true, base: { select: { id: true, name: true, sort_order: true } } } } },
   },
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   if (session.user.role !== "ADMIN") return NextResponse.json({ error: "権限がありません" }, { status: 403 })
   const body = await request.json()
-  const { lastName, firstName, furiganaLastName, furiganaFirstName, email, password, positionId, mainBaseId, phone, employeeNo, divisionCode, gender, employmentType, role, permission, departments, groups } = body
+  const { lastName, firstName, furiganaLastName, furiganaFirstName, email, password, positionId, mainBaseId, phone, employeeNo, divisionCode, gender, employmentType, role, permission, departments, groups, midoriMember, midoriOrganizer } = body
   if (divisionCode && !/^\d{3}$/.test(String(divisionCode))) return NextResponse.json({ error: "部門コードは数字3桁で入力してください" }, { status: 400 })
   const name = [lastName, firstName].filter(Boolean).join(" ")
   const positionMaster = positionId ? await prisma.mPosition.findUnique({ where: { id: positionId } }) : null
@@ -64,6 +65,8 @@ export async function POST(request: Request) {
       email, password: hashedPassword,
       phone, employeeNo: employeeNo || null, divisionCode: divisionCode || null, gender: gender || null, employmentType: employmentType || null,
       role: role ?? "USER",
+      midoriMember: midoriMember === true,
+      midoriOrganizer: midoriOrganizer === true,
       permission: {
         create: {
           specView:     permission?.specView     ?? true,

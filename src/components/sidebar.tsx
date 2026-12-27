@@ -2,7 +2,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState, useEffect } from "react"
-import { ChevronDown, ChevronRight, Handshake, Settings, Gauge, ScrollText, JapaneseYen, ShieldCheck, BookOpen, FileText, CalendarDays, PenTool, Monitor, BookUser, PanelLeftClose, PanelLeftOpen, ClipboardList, ReceiptText } from "lucide-react"
+import { ChevronDown, ChevronRight, Handshake, Settings, Gauge, ScrollText, JapaneseYen, ShieldCheck, BookOpen, FileText, CalendarDays, PenTool, Monitor, BookUser, PanelLeftClose, PanelLeftOpen, ClipboardList, ReceiptText, Gift } from "lucide-react"
 
 function SsssIcon({ className }: { className?: string }) {
   return (
@@ -64,6 +64,7 @@ export const VIEW_FLAG_MAP: Record<string, keyof NonNullable<Permission>> = {
 
 export const baseMenuItems = [
   { label: "ダッシュボード", href: "/dashboard", icon: "dashboard" },
+  { label: "みどり会", href: "/dashboard/midori", icon: "midori" },
   { label: "仕様書", icon: "spec", children: [
     { label: "仕様一覧", href: "/dashboard/products" },
     { label: "パーツ一覧", href: "/dashboard/parts" },
@@ -184,6 +185,7 @@ const adminMenuItems = [
 
 export function MenuIcon({ icon, className }: { icon?: string; className?: string }) {
   if (icon === "dashboard") return <Gauge className={className} />
+  if (icon === "midori")    return <Gift className={className} />
   if (icon === "spec")      return <ScrollText className={className} />
   if (icon === "estimate")  return <JapaneseYen className={className} />
   if (icon === "eapp")      return <EApplicationIcon className={className} />
@@ -204,11 +206,13 @@ export function MenuIcon({ icon, className }: { icon?: string; className?: strin
   return null
 }
 
-export function Sidebar({ isAdmin, permission }: { isAdmin: boolean; permission: Permission }) {
+export function Sidebar({ isAdmin, permission, canViewMidori }: { isAdmin: boolean; permission: Permission; canViewMidori: boolean }) {
   const pathname = usePathname()
   const menuItems = isAdmin ? [...baseMenuItems, ...adminMenuItems] : baseMenuItems
 
   const canView = (icon?: string): boolean => {
+    // みどり会は、権限ではなく、ユーザーマスタの会員・幹事フラグで決める
+    if (icon === "midori") return canViewMidori
     if (isAdmin) return true
     if (!icon || !VIEW_FLAG_MAP[icon]) return true
     if (!permission) return true
@@ -399,6 +403,16 @@ export function Sidebar({ isAdmin, permission }: { isAdmin: boolean; permission:
                 </div>
                 {open && <div className="bg-gray-50">{renderChildren(item.children)}</div>}
               </div>
+            )
+          }
+          // 子メニューのない項目も、見られない人には灰色で出す（みどり会）
+          if (!viewable) {
+            return (
+              <span key={item.href} title={collapsed ? item.label : undefined}
+                className={`flex items-center gap-2 py-3 text-sm text-gray-300 cursor-not-allowed select-none ${collapsed ? "justify-center px-0" : "px-6"}`}>
+                {item.icon && <MenuIcon icon={item.icon} className="w-4 h-4 flex-shrink-0 text-gray-300" />}
+                {!collapsed && item.label}
+              </span>
             )
           }
           if (collapsed) {
